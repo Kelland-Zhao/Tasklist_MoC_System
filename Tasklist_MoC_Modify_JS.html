@@ -106,6 +106,7 @@
           { data: "LL Limited", visible: false },
           { data: "HH Limited", visible: false },
           { data: "Photo Required" },
+          { data: "Allow NA" },
           { data: null, defaultContent: "" },
           { data: null, className: "col-sticky-last", defaultContent: "" },
         ],
@@ -241,7 +242,18 @@
             },
           },
           {
-            targets: 23, // PdM 配置摘要 + 配置按钮（三态：未启用 / 待配置 / 已完成）
+            targets: 23, // 允许 N/A / Allow N/A
+            render: function (data, type) {
+              if (type !== 'display') return data;
+              const value = String(data === null || data === undefined ? 'N' : data || '').trim().toUpperCase() === 'Y' ? 'Y' : 'N';
+              const options = ['N', 'Y'].map(function (item) {
+                return '<option value="' + item + '"' + (item === value ? ' selected' : '') + '>' + item + '</option>';
+              }).join('');
+              return '<select class="form-select form-select-sm allow-na-select" style="width:100%;">' + options + '</select>';
+            },
+          },
+          {
+            targets: 24, // PdM 配置摘要 + 配置按钮（三态：未启用 / 待配置 / 已完成）
             render: function (data, type, row) {
               if (type !== 'display') return '';
               const state = measurementConfigState_(row);
@@ -253,7 +265,7 @@
             },
           },
           {
-            targets: 24, // 表示最后一列（功能/ Option）
+            targets: 25, // 表示最后一列（功能/ Option）
             render: function (data, type, row, meta) {
               return '<button class="btn btn-danger btn-sm btn-delete" title="删除 / Delete"><i class="bi bi-x-lg"></i></button>';
             },
@@ -370,7 +382,7 @@
               'Task Type', 'Task Description', 'Frecuency', 'Line Status', 'Strategy',
               'Resource', 'No Resources', 'Skill Level', 'Tools & Equip', 'Estimated Time',
               'PdM?', 'Unit', 'Component', 'Logic', 'TagName', 'LL Limited', 'HH Limited',
-              'Measurement Points', 'Point Labels', 'Measurement Unit', 'Photo Required'];
+              'Measurement Points', 'Point Labels', 'Measurement Unit', 'Photo Required', 'Allow NA'];
             const rowsEqual = (a, b) => PM_FIELDS.every(f => (a[f] || '') === (b[f] || ''));
             addedCount = 0;
             deletedCount = 0;
@@ -401,6 +413,13 @@
               const row = table.row($(this).closest("tr"));
               const rowData = row.data();
               rowData["Photo Required"] = $(this).val() === "Y" ? "Y" : "N";
+              row.data(rowData);
+            });
+
+            $("#table tbody").on("change", ".allow-na-select", function () {
+              const row = table.row($(this).closest("tr"));
+              const rowData = row.data();
+              rowData["Allow NA"] = $(this).val() === "Y" ? "Y" : "N";
               row.data(rowData);
             });
 
@@ -856,6 +875,7 @@
           "Point Labels": "",
           "Measurement Unit": "",
           "Photo Required": "N",
+          "Allow NA": "N",
           "Unit": "",
           "Component": "",
           "Logic": "",
@@ -929,8 +949,8 @@
         return;
       }
 
-      // 照片、PdM 配置、功能列不允许双击编辑
-      if (columnIndex === 22 || columnIndex === 23 || columnIndex === 24) {
+      // 照片、允许 N/A、PdM 配置、功能列不允许双击编辑
+      if (columnIndex === 22 || columnIndex === 23 || columnIndex === 24 || columnIndex === 25) {
         return;
       }
 

@@ -6,23 +6,37 @@
     return text === '是/ Yes' || text === '是' || text === 'Yes';
   }
 
+  function tasklistAllowNA_(task) {
+    var value = task && task['Allow NA'];
+    return String(value === null || value === undefined ? '' : value).trim().toUpperCase() === 'Y';
+  }
+
   function tasklistPdMRowClass_(task) {
     return tasklistIsPdM_(task) ? 'tasklist-pdm-row' : '';
   }
 
   function tasklistPdMCellClass_(task, field) {
-    return field === 'Task No' && tasklistIsPdM_(task) ? 'tasklist-pdm-task-no' : '';
+    if (field !== 'Task No') return '';
+    var classes = [];
+    if (tasklistIsPdM_(task)) classes.push('tasklist-pdm-task-no');
+    if (tasklistAllowNA_(task)) classes.push('tasklist-allow-na-task-no');
+    return classes.join(' ');
   }
 
   /* 各保养明细表的任务编号固定为第二个可见单元格。每次重绘同时处理添加和移除。 */
   function tasklistPdMRow_(row, task) {
     var enabled = tasklistIsPdM_(task);
+    var allowNA = tasklistAllowNA_(task);
     row.classList.toggle('tasklist-pdm-row', enabled);
     var taskNoCell = row.cells[1];
     if (!taskNoCell) return;
     taskNoCell.classList.toggle('tasklist-pdm-task-no', enabled);
-    if (enabled) {
-      taskNoCell.setAttribute('aria-label', String(task['Task No'] || '') + '，PdM 预测性保养任务');
+    taskNoCell.classList.toggle('tasklist-allow-na-task-no', allowNA);
+    if (enabled || allowNA) {
+      var tags = [];
+      if (enabled) tags.push('PdM 预测性保养任务');
+      if (allowNA) tags.push('允许标记 N/A');
+      taskNoCell.setAttribute('aria-label', String(task['Task No'] || '') + '，' + tags.join('，'));
     } else {
       taskNoCell.removeAttribute('aria-label');
     }
@@ -55,8 +69,26 @@
         line-height: 1.5;
         white-space: nowrap;
       }
+      td.tasklist-allow-na-task-no::after {
+        content: "可N/A";
+        display: table;
+        margin: 4px auto 0;
+        padding: 1px 6px;
+        border-radius: 4px;
+        background: #d97706;
+        color: #fff;
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 1.5;
+        white-space: nowrap;
+      }
+      td.tasklist-pdm-task-no.tasklist-allow-na-task-no::after {
+        content: "PdM · 可N/A";
+        background: #7040a4;
+        box-shadow: inset 0 0 0 1.5px #d97706;
+      }
       @media print {
-        .tasklist-pdm-row, .tasklist-pdm-task-no {
+        .tasklist-pdm-row, .tasklist-pdm-task-no, .tasklist-allow-na-task-no {
           -webkit-print-color-adjust: exact;
           print-color-adjust: exact;
         }

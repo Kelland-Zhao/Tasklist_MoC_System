@@ -215,6 +215,7 @@
                       "Point Labels": "",
                       "Measurement Unit": "",
                       "Photo Required": "N",
+                      "Allow NA": "N",
                       "Unit": "",
                       "Component": "",
                       "Logic": "",
@@ -265,6 +266,7 @@
                       { data: "LL Limited", visible: false },
                       { data: "HH Limited", visible: false },
                       { data: "Photo Required" },
+                      { data: "Allow NA" },
                       { data: null, defaultContent: "" },
                     ],
                     columnDefs: [
@@ -396,6 +398,17 @@
                       },
                       {
                         targets: 23,
+                        render: function (data, type) {
+                          if (type !== 'display') return data;
+                          const value = String(data === null || data === undefined ? 'N' : data || '').trim().toUpperCase() === 'Y' ? 'Y' : 'N';
+                          const options = ['N', 'Y'].map(function (item) {
+                            return '<option value="' + item + '"' + (item === value ? ' selected' : '') + '>' + item + '</option>';
+                          }).join('');
+                          return '<select class="form-select form-select-sm allow-na-select" style="width:100%;">' + options + '</select>';
+                        },
+                      },
+                      {
+                        targets: 24,
                         render: function (data, type, row) {
                           if (type !== 'display') return '';
                           const state = measurementConfigState_(row);
@@ -495,6 +508,13 @@
                     row.data(rowData);
                   });
 
+                  $("#table tbody").on("change", ".allow-na-select", function () {
+                    const row = table.row($(this).closest("tr"));
+                    const rowData = row.data();
+                    rowData["Allow NA"] = $(this).val() === "Y" ? "Y" : "N";
+                    row.data(rowData);
+                  });
+
                   $("#table tbody").on("click", ".btn-pdm-config", function () {
                     const row = table.row($(this).closest("tr"));
                     const rowData = row.data() || {};
@@ -587,7 +607,7 @@
                       return;
                     }
 
-                    if (columnIndex === 22 || columnIndex === 23) {
+                    if (columnIndex === 22 || columnIndex === 23 || columnIndex === 24) {
                       return;
                     }
                     
@@ -860,7 +880,8 @@
                               key === "Measurement Points" ||
                               key === "Point Labels" ||
                               key === "Measurement Unit" ||
-                              key === "Photo Required"
+                              key === "Photo Required" ||
+                              key === "Allow NA"
                             ) {
                               continue; // 跳过特定属性（这些字段可能为空或由下拉框/单选按钮控制）
                             }
