@@ -358,3 +358,14 @@ test('保养与点检新建页源码回归检查', () => {
   assert.ok(inJs.includes('skipEmpty: true'));
   assert.ok(inJs.includes('请至少填写一条点检任务后再提交'));
 });
+
+test('保养与点检新建页工序下拉均包含 IM/PK/TF/WH', () => {
+  ['Tasklist_Create.html', 'Inspection_Create.html'].forEach((file) => {
+    const html = fs.readFileSync(file, 'utf8');
+    const match = html.match(/<select[^>]*id="process"[\s\S]*?<\/select>/);
+    assert.ok(match, file + ' missing #process select');
+    ['IM', 'PK', 'TF', 'WH'].forEach((proc) => {
+      assert.ok(match[0].includes(`<option value="${proc}">${proc}</option>`), `${file} missing ${proc}`);
+    });
+  });
+});
