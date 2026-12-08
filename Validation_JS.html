@@ -47,18 +47,50 @@
   }
 
   /**
+   * 判断行是否包含用户填写的业务内容（或偏离预设默认值的开关字段），用于跳过新建页未使用的空白模板行。
+   * @param {Object} row
+   * @param {Array<string>} contentFields
+   * @param {Object<string, Array<string>>} [defaultValues]
+   * @returns {boolean}
+   */
+  function tasklistRowHasContent_(row, contentFields, defaultValues) {
+    if (!row) return false;
+    var fields = contentFields || [];
+    for (var i = 0; i < fields.length; i++) {
+      var val = tasklistValidationText_(row[fields[i]]);
+      if (TASKLIST_INVALID_VALUES_.indexOf(val) === -1) return true;
+    }
+    var defaults = defaultValues || null;
+    if (defaults) {
+      var keys = Object.keys(defaults);
+      for (var j = 0; j < keys.length; j++) {
+        var key = keys[j];
+        var current = tasklistValidationText_(row[key]);
+        if (TASKLIST_INVALID_VALUES_.indexOf(current) === -1) {
+          var allowed = defaults[key] || [];
+          if (allowed.indexOf(current) === -1) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /**
    * 找出必填列为空/占位的行。
    * @param {Array<Object>} rows
    * @param {Array<string>} fields
    * @param {{field:string, fields:Array<string>, yesValues?:Array<string>}} [pdmConfig]
+   * @param {{skipEmpty?:boolean, contentFields?:Array<string>, defaultValues?:Object}} [options]
    * @returns {Array<{index:number, taskNo:string, missing:Array<string>}>}
    */
-  function tasklistMissingFields_(rows, fields, pdmConfig) {
+  function tasklistMissingFields_(rows, fields, pdmConfig, options) {
     var result = [];
     var config = pdmConfig || null;
+    var opts = options || null;
     var yesValues = config && config.yesValues ? config.yesValues : ['是/ Yes', '是', 'Yes'];
     (rows || []).forEach(function (row, index) {
       if (!row) return;
+      if (opts && opts.skipEmpty && !tasklistRowHasContent_(row, opts.contentFields, opts.defaultValues)) return;
       var checkFields = (fields || []).slice();
       if (config) {
         var pdmValue = tasklistValidationText_(row[config.field]);

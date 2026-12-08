@@ -195,45 +195,56 @@
                       {
                         data: 'Status',
                         render: function (data, type, row) {
-                          return `
-                                                                                      <div class="input-group" >
-                                                                                        <select class="form-control" id="LineStatus">
-                                                                                          <option value="开机/ Start">开机/ Start</option>
-                                                                                          <option value="停机/ Stop">停机/ Stop</option>
-                                                                                          <option value="开/停机/ Start/Stop">开/停机/ Start/Stop</option>
-                                                                                        </select>
-                                                                                      </div>
-                                                                                      `;
+                          let options = [
+                            '开机/ Start',
+                            '停机/ Stop',
+                            '开/停机/ Start/Stop'
+                          ];
+                          let selectHtml = '<select class="form-select form-select-sm status-select" style="width: 100%;">';
+                          selectHtml += '<option value="">请选择/ Please select</option>';
+                          options.forEach(function (option) {
+                            let selected = (data === option) ? 'selected' : '';
+                            selectHtml += '<option value="' + option + '" ' + selected + '>' + option + '</option>';
+                          });
+                          selectHtml += '</select>';
+                          return selectHtml;
                         }
                       },
                       {
                         data: 'Frequency',
                         render: function (data, type, row) {
-                          return `
-                                                                                      <div class="input-group" >
-                                                                                        <select class="form-control" id="Frequency">
-                                                                                          <option value="日检/ Daily">日检/ Daily</option>
-                                                                                          <option value="周检/ Weekly">周检/ Weekly</option>
-                                                                                          <option value="月检/ Monthly">月检/ Monthly</option>
-                                                                                          <option value="季检/ Quarterly">季检/ Quarterly</option>
-                                                                                          <option value="年检/ Yearly">年检/ Yearly</option>
-                                                                                        </select>
-                                                                                      </div>
-                                                                                      `;
+                          let options = [
+                            '日检/ Daily',
+                            '周检/ Weekly',
+                            '月检/ Monthly',
+                            '季检/ Quarterly',
+                            '年检/ Yearly'
+                          ];
+                          let selectHtml = '<select class="form-select form-select-sm frequency-select" style="width: 100%;">';
+                          selectHtml += '<option value="">请选择/ Please select</option>';
+                          options.forEach(function (option) {
+                            let selected = (data === option) ? 'selected' : '';
+                            selectHtml += '<option value="' + option + '" ' + selected + '>' + option + '</option>';
+                          });
+                          selectHtml += '</select>';
+                          return selectHtml;
                         }
                       },
                       {
                         data: 'Resource',
                         render: function (data, type, row) {
-                          // 在执行人列中渲染一个带有两个选项的下拉列表
-                          return `
-                                                                                      <div class="input-group">
-                                                                                        <select class="form-control" id ="Resource">
-                                                                                          <option value="技术员/ Technician">技术员/ Technician</option>
-                                                                                          <option value="操作员/ OPC">操作员/ OPC</option>
-                                                                                        </select>
-                                                                                      </div>
-                                                                                      `;
+                          let options = [
+                            '技术员/ Technician',
+                            '操作员/ OPC'
+                          ];
+                          let selectHtml = '<select class="form-select form-select-sm resource-select" style="width: 100%;">';
+                          selectHtml += '<option value="">请选择/ Please select</option>';
+                          options.forEach(function (option) {
+                            let selected = (data === option) ? 'selected' : '';
+                            selectHtml += '<option value="' + option + '" ' + selected + '>' + option + '</option>';
+                          });
+                          selectHtml += '</select>';
+                          return selectHtml;
                         }
                       },
                       { data: 'Process' }
@@ -243,6 +254,27 @@
                   // console.log(defaultData);
                   table.clear().draw();
                   table.rows.add(defaultData).draw();
+
+                  $('#table tbody').on('change', '.status-select', function () {
+                    let row = table.row($(this).closest('tr')[0]);
+                    let rowData = row.data();
+                    rowData['Status'] = $(this).val();
+                    row.data(rowData).draw(false);
+                  });
+
+                  $('#table tbody').on('change', '.frequency-select', function () {
+                    let row = table.row($(this).closest('tr')[0]);
+                    let rowData = row.data();
+                    rowData['Frequency'] = $(this).val();
+                    row.data(rowData).draw(false);
+                  });
+
+                  $('#table tbody').on('change', '.resource-select', function () {
+                    let row = table.row($(this).closest('tr')[0]);
+                    let rowData = row.data();
+                    rowData['Resource'] = $(this).val();
+                    row.data(rowData).draw(false);
+                  });
 
                   // 监听表格单元格的双击事件
                   $('#table').on('dblclick', 'td', function () {
@@ -308,13 +340,40 @@
                   });
 
 
+                  const CREATE_IN_CONTENT_FIELDS = [
+                    'Unit', 'Parts', 'Inspection Std', 'Tool', 'Method',
+                    'Status', 'Frequency', 'Resource'
+                  ];
+
                   $('#submitTasklist').click(() => {
-                    const missingFields = tasklistMissingFields_(table.rows().data().toArray(), ['Status', 'Frequency', 'Resource']);
+                    const allRows = table.rows().data().toArray();
+                    const activeRows = allRows.filter(function (row) {
+                      return tasklistRowHasContent_(row, CREATE_IN_CONTENT_FIELDS);
+                    });
+                    if (activeRows.length === 0) {
+                      Swal.fire({
+                        icon: 'warning',
+                        title: swalTitle('无法提交', 'Cannot Submit'),
+                        html: swalHtml('请至少填写一条点检任务后再提交。', 'Please fill in at least one inspection task before submitting.'),
+                        confirmButtonText: '确定 / OK'
+                      });
+                      return;
+                    }
+
+                    const missingFields = tasklistMissingFields_(allRows, CREATE_IN_CONTENT_FIELDS, null, {
+                      skipEmpty: true,
+                      contentFields: CREATE_IN_CONTENT_FIELDS
+                    });
                     if (missingFields.length > 0) {
                       Swal.fire({
                         icon: 'warning',
                         title: swalTitle('无法提交', 'Cannot Submit'),
                         html: tasklistMissingFieldsHtml_(missingFields, {
+                          'Unit': '单元 / Unit',
+                          'Parts': '部位及内容 / Parts',
+                          'Inspection Std': '检查标准 / Inspection Std',
+                          'Tool': '使用工具 / Tool',
+                          'Method': '方法 / Method',
                           'Status': '设备状态 / Status',
                           'Frequency': '检查频率 / Frequency',
                           'Resource': '执行人 / Resource'
@@ -354,6 +413,7 @@
                         let dataWithoutEmptyCells = [];
 
                         rowsData.forEach(rowData => {
+                          if (!tasklistRowHasContent_(rowData, CREATE_IN_CONTENT_FIELDS)) return;
                           let hasEmptyCell = false;
                           for (let key in rowData) {
                             // console.log(key)
@@ -361,20 +421,12 @@
                               continue; // 跳过特定属性
                             }
                             // console.log(key+':'+rowData[key],rowData[key].length)
-                            if (rowData[key].length == 0) {
+                            if (!rowData[key] || (typeof rowData[key] === 'string' && rowData[key].trim().length === 0)) {
                               hasEmptyCell = true;
                               // console.log(rowData.Strategy)
                               break;
                             }
                           }
-                          if (hasEmptyCell === false) {
-
-                            rowData['Status'] = $("#LineStatus").val();
-                            rowData.Frequency = $("#Frequency").val();
-                            rowData.Resource = $("#Resource").val();
-                            // dataWithoutEmptyCells.push(rowData);
-                          }
-                          // console.log(hasEmptyCell)
                           if (hasEmptyCell === false) {
                             dataWithoutEmptyCells.push(rowData);
                           }

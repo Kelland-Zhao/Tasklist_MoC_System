@@ -208,7 +208,7 @@
                       "Tools & Equip": "",
                       "Estimated Time": "",
                       "Line Status": "",
-                      Strategy: "",
+                      Strategy: "预防性/ Preventive",
                       Resource: "",
                       "PdM?": "否/ No",
                       "Measurement Points": "",
@@ -239,20 +239,7 @@
                       { data: "Task Description" },
                       { data: "Frecuency" },
                       { data: "Line Status" },
-                      {
-                        data: "Strategy",
-                        render: function (data, type, row) {
-                          // 在执行人列中渲染一个带有两个选项的下拉列表
-                          return `
-                                                                                      <div class="input-group">
-                                                                                        <select class="form-control" id="Strategy">
-                                                                                          <option value="预防性/ Preventive">预防性/ Preventive</option>
-                                                                                          <option value="预测性/ Predictive">预测性/ Predictive</option>
-                                                                                        </select>
-                                                                                      </div>
-                                                                                      `;
-                        },
-                      },
+                      { data: "Strategy" },
                       { data: "Resource" },
                       { data: "No Resources" },
                       { data: "Skill Level" },
@@ -279,6 +266,23 @@
                             "停/ 开机"
                           ];
                           let selectHtml = '<select class="form-select form-select-sm line-status-select" style="width: 100%;">';
+                          selectHtml += '<option value="">请选择/ Please select</option>';
+                          options.forEach(function(option) {
+                            let selected = (data === option) ? 'selected' : '';
+                            selectHtml += '<option value="' + option + '" ' + selected + '>' + option + '</option>';
+                          });
+                          selectHtml += '</select>';
+                          return selectHtml;
+                        },
+                      },
+                      {
+                        targets: 9, // 保养策略/ Strategy列
+                        render: function (data, type, row, meta) {
+                          let options = [
+                            "预防性/ Preventive",
+                            "预测性/ Predictive"
+                          ];
+                          let selectHtml = '<select class="form-select form-select-sm strategy-select" style="width: 100%;">';
                           selectHtml += '<option value="">请选择/ Please select</option>';
                           options.forEach(function(option) {
                             let selected = (data === option) ? 'selected' : '';
@@ -488,6 +492,19 @@
                     row.data(rowData).draw(false);
                   });
 
+                  // 处理Strategy下拉框变化事件
+                  $("#table tbody").on("change", ".strategy-select", function () {
+                    let $select = $(this);
+                    let rowNode = $select.closest("tr")[0];
+                    let row = table.row(rowNode);
+                    let rowData = row.data();
+                    let selectedValue = $select.val();
+
+                    // 更新行数据
+                    rowData["Strategy"] = selectedValue;
+                    row.data(rowData).draw(false);
+                  });
+
                   // 处理Resource下拉框变化事件
                   $("#table tbody").on("change", ".resource-select", function () {
                     let $select = $(this);
@@ -591,7 +608,12 @@
                     if (columnIndex === 8) {
                       return;
                     }
-                    
+
+                    // 如果是Strategy列（索引9），不允许双击编辑（使用下拉框）
+                    if (columnIndex === 9) {
+                      return;
+                    }
+
                     // 如果是Resource列（索引10），不允许双击编辑（使用下拉框）
                     if (columnIndex === 10) {
                       return;
@@ -748,10 +770,44 @@
                     }
                   });
 
+                  const CREATE_PM_CONTENT_FIELDS = [
+                    'Section', 'Function', 'Failure Mode', 'Task Type', 'Task Description',
+                    'Frecuency', 'Line Status', 'Resource', 'No Resources', 'Skill Level',
+                    'Tools & Equip', 'Estimated Time', 'Unit', 'Component', 'Logic',
+                    'TagName', 'LL Limited', 'HH Limited', 'Measurement Points',
+                    'Point Labels', 'Measurement Unit'
+                  ];
+                  const CREATE_PM_DEFAULT_VALUES = {
+                    'Strategy': ['预防性/ Preventive'],
+                    'PdM?': ['否/ No'],
+                    'Photo Required': ['N'],
+                    'Allow NA': ['N']
+                  };
+                  const CREATE_PM_REQUIRED_FIELDS = [
+                    'Task No', 'Section', 'Function', 'Failure Mode', 'Task Type',
+                    'Task Description', 'Frecuency', 'Line Status', 'Strategy',
+                    'Resource', 'No Resources', 'Skill Level', 'Tools & Equip', 'Estimated Time'
+                  ];
+
                   $("#submitTasklist").click(() => {
+                    const allRows = table.rows().data().toArray();
+                    const activeRows = allRows.filter(function (row) {
+                      return tasklistRowHasContent_(row, CREATE_PM_CONTENT_FIELDS, CREATE_PM_DEFAULT_VALUES);
+                    });
+                    if (activeRows.length === 0) {
+                      Swal.fire({
+                        icon: 'warning',
+                        title: swalTitle('无法提交', 'Cannot Submit'),
+                        html: swalHtml('请至少填写一条保养任务后再提交。', 'Please fill in at least one PM task before submitting.'),
+                        confirmButtonText: '确定 / OK'
+                      });
+                      return;
+                    }
+
                     const pdmConfigErrors = [];
                     table.rows().every(function () {
                       const rowData = this.data();
+                      if (!tasklistRowHasContent_(rowData, CREATE_PM_CONTENT_FIELDS, CREATE_PM_DEFAULT_VALUES)) return;
                       const errors = validateMeasurementConfig_(rowData);
                       if (errors.length > 0) {
                         pdmConfigErrors.push({
@@ -775,25 +831,33 @@
                       return;
                     }
 
-                    const rowsForValidation = table.rows().data().toArray().map(function (row) {
-                      const copy = Object.assign({}, row);
-                      if (!copy.Strategy || copy.Strategy === '请选择/ Please select') {
-                        copy.Strategy = $("#Strategy").val();
-                      }
-                      return copy;
-                    });
-                    const missingFields = tasklistMissingFields_(rowsForValidation, ['Line Status', 'Strategy', 'Resource'], {
+                    const missingFields = tasklistMissingFields_(allRows, CREATE_PM_REQUIRED_FIELDS, {
                       field: 'PdM?',
                       fields: ['Unit', 'Component', 'Logic', 'TagName']
+                    }, {
+                      skipEmpty: true,
+                      contentFields: CREATE_PM_CONTENT_FIELDS,
+                      defaultValues: CREATE_PM_DEFAULT_VALUES
                     });
                     if (missingFields.length > 0) {
                       Swal.fire({
                         icon: 'warning',
                         title: swalTitle('无法提交', 'Cannot Submit'),
                         html: tasklistMissingFieldsHtml_(missingFields, {
+                          'Task No': '任务编号 / Task No.',
+                          'Section': '单元 / Section',
+                          'Function': '功能 / Function',
+                          'Failure Mode': '失效模式 / Failure Mode',
+                          'Task Type': '任务类型 / Task Type',
+                          'Task Description': '任务描述 / Task Description',
+                          'Frecuency': '频率 / Frequency',
                           'Line Status': '设备状态 / Line Status',
                           'Strategy': '保养策略 / Strategy',
                           'Resource': '执行人 / Resource',
+                          'No Resources': '人数 / No. Resources',
+                          'Skill Level': '技能等级 / Skill Level',
+                          'Tools & Equip': '技能 / Tools & Equip',
+                          'Estimated Time': '预估时间 / Estimated Time',
                           'Unit': '单位 / Unit',
                           'Component': '部件 / Component',
                           'Logic': '逻辑 / Logic',
@@ -859,6 +923,7 @@
 
                         // console.log("process", $("#process").val());
                         rowsData.forEach((rowData) => {
+                          if (!tasklistRowHasContent_(rowData, CREATE_PM_CONTENT_FIELDS, CREATE_PM_DEFAULT_VALUES)) return;
 
                           let hasEmptyCell = false;
 
@@ -887,16 +952,13 @@
                             }
                             // console.log(key+':'+rowData[key],rowData[key].length)
                             // 检查值是否存在且不为空
-                            if (!rowData[key] || (typeof rowData[key] === 'string' && rowData[key].length == 0)) {
+                            if (!rowData[key] || (typeof rowData[key] === 'string' && rowData[key].trim().length === 0)) {
                               hasEmptyCell = true;
                               // console.log(rowData.Strategy)
                               break;
                             }
                           }
                           if (hasEmptyCell === false) {
-                            // Strategy列使用全局下拉框，需要从全局获取值
-                            rowData.Strategy = $("#Strategy").val();
-                            
                             dataWithoutEmptyCells.push(rowData);
                           }
                         });
